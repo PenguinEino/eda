@@ -3,11 +3,11 @@
     "ishikai": {
       "flake": false,
       "locked": {
-        "lastModified": 1794685953,
-        "narHash": "sha256-ZxvsdLNzip1wp/MxKWvLxBBnzTHdQQFHugPQWejrCQg=",
+        "lastModified": 1796375138,
+        "narHash": "sha256-8ubiKVwglCjcm83AO08k+4gs+jU2Z7oTQV28nhEg2JE=",
         "owner": "ishi-kai",
         "repo": "OpenEDA-PDK_SetupScript",
-        "rev": "fe35590ea964e586ec1c1b0d8219a195947866c6",
+        "rev": "301ab3328fff5c3c53be083842f8d7a5443d8614",
         "type": "github"
       },
       "original": {
@@ -65,11 +65,11 @@
     "tr1um": {
       "flake": false,
       "locked": {
-        "lastModified": 1795058524,
-        "narHash": "sha256-btVtTCOW1BhWF/8yokAVBD+alr5sPI64Qgxm4I9ra3w=",
+        "lastModified": 1796351099,
+        "narHash": "sha256-JDnrTfPPT94bFznqsJ6Pz+iVZCVX/xN3Lxm0mWiuUKQ=",
         "owner": "OpenSUSI",
         "repo": "TR-1um",
-        "rev": "2ff6673e4e70507e49af2d0c10d8ec487f2cfbd2",
+        "rev": "96dff6172639631365302217841ceed6fd67d49b",
         "type": "github"
       },
       "original": {
