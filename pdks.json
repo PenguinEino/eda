@@ -1,10 +1,12 @@
 {
   "sky130": {
     "version": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
-    "hash": "sha256-Jbkij7H5t2ohaqKgBxBf+r+yB99g0k1FHSDdGvTNbAE="
+    "darwin": "sha256-Jbkij7H5t2ohaqKgBxBf+r+yB99g0k1FHSDdGvTNbAE=",
+    "linux": "sha256-7q6DjKIXVKgXhdawiGIGnJEhqUAG/fjtgrZouY8Eeig="
   },
   "gf180mcu": {
     "version": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
-    "hash": "sha256-c2/AOrCgXoDOnpdb79vTQEazxdjXGGCCY2cl0BdaMbI="
+    "darwin": "sha256-c2/AOrCgXoDOnpdb79vTQEazxdjXGGCCY2cl0BdaMbI=",
+    "linux": "sha256-c2/AOrCgXoDOnpdb79vTQEazxdjXGGCCY2cl0BdaMbI="
   }
 }

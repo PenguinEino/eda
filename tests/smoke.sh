@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # 環境が一通り動くかを確かめる簡単なテスト（画面は使わない）。
+# tr1um では KLayout Penguin も調べる。それには python3（3.8 以降なら何でもよい）が要る。
 #   nix develop .#tr1um  -c ./tests/smoke.sh
 #   nix develop .#sky130 -c ./tests/smoke.sh
 #   nix develop .#gf180  -c ./tests/smoke.sh
@@ -170,5 +171,18 @@ if [ -d "$KLAYOUT_HOME/macros" ] && ls "$KLAYOUT_HOME/macros" | grep -q '_magic_
   ls "$KLAYOUT_HOME/macros"
   for m in "$KLAYOUT_HOME"/macros/*.lym; do test -r "$m"; done
 fi
+
+# KLayout Penguin は、ビルド済みの物がある OS と CPU だけに入っている
+case "$PDK $(uname -sm)" in "TR-1um Darwin arm64" | "TR-1um Linux x86_64")
+  penguin=$(command -v klayout-penguin)
+  echo "== KLayout Penguin: 開く、描く、公式の DRC・LVS、保存、回路図"
+  python3 "$(dirname "$penguin")/../share/klayout-penguin/penguin/package/smoke.py" "$penguin" "$work/penguin" ||
+    { cat "$work"/penguin/*.log; exit 1; }
+
+  echo "== KLayout Penguin: 例を書き込める場所に作る"
+  klayout-penguin-examples "$work/examples"
+  netlist "$work/examples/CurrentMirror.sch"
+  ;;
+esac
 
 echo "OK"
