@@ -1,6 +1,6 @@
 # eda
 
-アナログ回路設計の環境（xschem・ngspice・KLayout・magic・netgen）を、VM なしで Mac にネイティブで用意します。
+アナログ回路設計の環境（xschem・ngspice・KLayout・magic・netgen）を、VM なしで macOS と Linux にネイティブで用意します。
 ツールと PDK の版は固定されるので、誰が入れても同じ環境になります。
 
 | 環境 | PDK |
@@ -9,7 +9,7 @@
 | `sky130` | sky130A（ciel の公式ビルド） |
 | `gf180` | gf180mcuD（ciel の公式ビルド） |
 
-macOS 14 以降。Apple Silicon で確認しています。
+macOS 14 以降（Apple Silicon）と Linux（x86_64）で確認しています。Linux の画面表示は X11（Wayland では XWayland）を使います。ARM の Linux では上の 3 つの環境は未確認で、`klayout-penguin` は入りません。Intel の Mac は対象外です。
 
 ## インストール（最初の 1 回だけ）
 
@@ -36,7 +36,7 @@ nix develop github:PenguinEino/eda#gf180    # gf180mcuD
 入ったら `xschem`、`klayout -e`、`ngspice`、`magic` をいつもどおり使えます。`exit` で抜けます。
 
 - 初回は数分かかります（PDK は sky130 が約 0.3 GB、gf180 が約 0.55 GB）。
-- XQuartz は自動で起動します。別に入れる必要はありません。
+- macOS では XQuartz が自動で起動します。別に入れる必要はありません。
 - 変わるのはそのターミナルの環境変数だけです。設定ファイルは PDK 付属のものをそのまま読みます。作業フォルダに `xschemrc`・`.magicrc`・`.spiceinit` があればそちらが優先されます。
 - KLayout の設定は PDK ごとに `~/.klayout-<PDK>` に分かれます。
 - 版を固定したいとき（ワークショップなど）は `nix develop github:PenguinEino/eda/<タグ>#gf180` のようにします。
@@ -46,6 +46,21 @@ nix develop github:PenguinEino/eda#gf180    # gf180mcuD
 [ishi-kai](https://github.com/ishi-kai/OpenEDA-PDK_SetupScript) のマクロを入れています。メニューの「sky130 PDK」「gf180mcu PDK」から、magic の DRC・PEX と LVS を実行できます。
 
 Mac で動かすため、結果は xterm で表示します。また、sky130 の LVS が xschem の netlist（`XM1` 形式）を読めるように設定を 1 行足しています。
+
+## klayout-penguin
+
+[KLayout Penguin](https://github.com/PenguinEino/klayout-penguin) は KLayout 0.30.13 の非公式の改変版で、作図中の DRC と回路図からの配置を足したものです。
+
+```sh
+nix run github:PenguinEino/eda#klayout-penguin  # 単体で起動
+nix develop github:PenguinEino/eda              # 入ってから klayout-penguin を起動
+klayout-penguin-examples 新しいフォルダ         # 練習用の回路図（上の環境の中で実行）
+```
+
+- TR-1um だけに対応しています。
+- 普通の `klayout` は変わりません。
+- 設定は `~/.klayout-penguin` に保存されます。
+- ダウンロードは約 0.5 GB です。
 
 ## 既知の問題
 
@@ -68,5 +83,5 @@ GitHub Actions が毎週これらを更新し、テストが通れば PR を作�
 
 ```sh
 /nix/nix-installer uninstall
-rm -rf ~/.klayout-TR-1um ~/.klayout-sky130A ~/.klayout-gf180mcuD ~/.cache/opensusi-eda
+rm -rf ~/.klayout-TR-1um ~/.klayout-sky130A ~/.klayout-gf180mcuD ~/.klayout-penguin ~/.cache/opensusi-eda
 ```
