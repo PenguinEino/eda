@@ -1,5 +1,5 @@
 {
-  description = "OpenSUSI TR-1um・sky130・gf180mcu 向けのアナログ設計環境（macOS ネイティブ、nix-eda ベース）";
+  description = "OpenSUSI TR-1um・sky130・gf180mcu 向けのアナログ設計環境（macOS・Linux ネイティブ、nix-eda ベース）";
 
   inputs = {
     # EDA ツール一式。FOSSi Foundation がビルド済みバイナリを配っている。
@@ -22,6 +22,11 @@
       url = "github:ishi-kai/OpenEDA-PDK_SetupScript";
       flake = false;
     };
+
+    # KLayout Penguin。ビルド済みの物が、このリポジトリの Release にある。
+    # 版を変える所はここだけ（scripts/release-klayout-penguin.sh が書き換える）。
+    # 中の nix-eda と TR-1um は、KLayout Penguin の試験に使った版のままにする。follows は付けない。
+    klayout-penguin.url = "https://github.com/PenguinEino/eda/releases/download/klayout-penguin-20261225-de932f3/klayout-penguin.tar.xz?dir=penguin/nix";
   };
 
   outputs =
@@ -30,16 +35,21 @@
       nix-eda,
       tr1um,
       ishikai,
+      klayout-penguin,
       ...
     }:
     let
       systems = [
         "aarch64-darwin"
         "x86_64-darwin"
+        "x86_64-linux"
+        "aarch64-linux"
       ];
       forAllSystems = f: nix-eda.inputs.nixpkgs.lib.genAttrs systems (system: f system);
 
-      # sky130・gf180mcu の版（open_pdks のコミット）と、ciel が作る中身のハッシュ
+      # sky130・gf180mcu の版（open_pdks のコミット）と、ciel が作る中身のハッシュ。
+      # sky130 には、大文字と小文字だけが違う名前のファイルが 2 組ある。macOS の /nix では 1 つに重なるので、
+      # ハッシュは OS ごとに持つ。
       cielPdks = builtins.fromJSON (builtins.readFile ./pdks.json);
 
       mkEnv =
@@ -50,6 +60,10 @@
           # 同じ nixpkgs の、FOSSi が差し替える前のもの
           nixpkgs = nix-eda.inputs.nixpkgs.legacyPackages.${system};
           lib = pkgs.lib;
+          mac = pkgs.stdenv.isDarwin;
+
+          # この OS と CPU 向けの物がなければ {}
+          penguin = klayout-penguin.packages.${system} or { };
 
           # ngspice は nixpkgs のもの（45）。cache.nixos.org にビルド済みがある。
           # nix-eda の 47 は TR-1um の容量モデル（F_CSIO）を読めず、どこのキャッシュにもない。
@@ -61,13 +75,13 @@
           # そのまま /nix/store に置く。中身は pdks.json のハッシュで検証される。
           mkCielPdk =
             family:
-            { version, hash }:
+            { version, ... }@pdk:
             pkgs.runCommand "pdk-${family}-${lib.substring 0 7 version}"
               {
                 nativeBuildInputs = [ nixpkgs.pdk-ciel ];
                 outputHashMode = "recursive";
                 outputHashAlgo = "sha256";
-                outputHash = hash;
+                outputHash = if mac then pdk.darwin else pdk.linux;
                 SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
               }
               ''
@@ -80,20 +94,34 @@
             gf180mcu = mkCielPdk "gf180mcu" cielPdks.gf180mcu;
           };
 
-          # ---- X11（XQuartz）------------------------------------------------------
+          # ---- X11 ------------------------------------------------------------------
 
-          # X11 アプリを起動する前に XQuartz を用意し、DISPLAY を返す
-          eda-xserver = pkgs.writeShellApplication {
-            name = "eda-xserver";
-            runtimeInputs = [
-              pkgs.xquartz
-              pkgs.quartz-wm
-              pkgs.xset
-            ];
-            text = builtins.readFile ./eda-xserver.sh;
-          };
+          # X11 アプリを起動する前に画面を用意し、DISPLAY を返す。
+          # macOS では XQuartz を起動する。Linux では、デスクトップの画面（Wayland なら XWayland）を使う。
+          eda-xserver =
+            if mac then
+              pkgs.writeShellApplication {
+                name = "eda-xserver";
+                runtimeInputs = [
+                  pkgs.xquartz
+                  pkgs.quartz-wm
+                  pkgs.xset
+                ];
+                text = builtins.readFile ./eda-xserver.sh;
+              }
+            else
+              pkgs.writeShellApplication {
+                name = "eda-xserver";
+                text = ''
+                  if [ -z "''${DISPLAY:-}" ]; then
+                    echo "X11 の画面がありません（DISPLAY が空です）。デスクトップの端末から起動してください。" >&2
+                    exit 1
+                  fi
+                  echo "$DISPLAY"
+                '';
+              };
 
-          # X11 アプリを「XQuartz を用意してから起動する」ラッパーで包む
+          # X11 アプリを「画面を用意してから起動する」ラッパーで包む
           #（ngspice・netgen はバッチで使うことが多いので包まない。
           #  xschem から起動したときは DISPLAY が引き継がれる。
           #  端末から ngspice の plot を使うときは `export DISPLAY=$(eda-xserver)` してから）
@@ -137,9 +165,9 @@
           # KLayout に組み込まれた Python は KLayout 自身を「Python 本体」だと思っている。
           # gdsfactory が multiprocessing の後始末用プロセスを起動すると KLayout がもう 1 つ起動して待ち続け、
           # KLayout が終われなくなる（Linux ではウィンドウが無限に増える。efabless/sky130_klayout_pdk#45）。
-          # 同じ版の本物の Python を教える（macOS の Python が読む環境変数）。
+          # 同じ版の本物の Python を教える（macOS では Python、Linux では nixpkgs の sitecustomize.py が読む環境変数）。
           klayout = pkgs.writeShellScriptBin "klayout" ''
-            export PYTHONEXECUTABLE=${pkgs.python3}/bin/python3
+            export ${if mac then "PYTHONEXECUTABLE" else "NIX_PYTHONEXECUTABLE"}=${pkgs.python3}/bin/python3
             exec ${pkgs.klayout-gdsfactory}/bin/klayout "$@"
           '';
 
@@ -176,7 +204,8 @@
             '';
           };
 
-          # ishi-kai のマクロが結果の表示に使う gnome-terminal の代わり
+          # ishi-kai のマクロが結果の表示に使う gnome-terminal の代わり。
+          # Linux の本物は、この環境の外で動いているサーバーにコマンドを渡すので、magic などが見つからない。
           gnome-terminal = pkgs.writeShellApplication {
             name = "gnome-terminal";
             runtimeInputs = [
@@ -238,6 +267,7 @@
               initialTechnology ? null,
               spiceinit ? null,
               klayoutExtra ? null,
+              extraPackages ? [ ],
               extraEnv ? { },
             }:
             pkgs.mkShell {
@@ -256,7 +286,8 @@
                 pkgs.xschem
                 pkgs.magic
                 pkgs.xterm
-              ];
+              ]
+              ++ extraPackages;
               shellHook = ''
                 export PDK_ROOT="${pdkRoot}"
                 export PDK="${pdkName}"
@@ -301,6 +332,8 @@
             ];
             label = "TR-1um (${tr1um.shortRev or "local"})";
             klayoutrc = "${tr1um}/libs.tech/klayout/klayoutrc";
+            # この環境の TR-1um が新しくなっても、klayout-penguin は自分の試験に使った版の TR-1um を使う。
+            extraPackages = lib.optional (penguin ? klayout-penguin) penguin.klayout-penguin;
           };
 
           sky130 = mkPdkShell {
@@ -324,6 +357,8 @@
             # PDK の KLayout マクロが読む（未設定だと D とみなして警告を出す）
             extraEnv.GF_PDK_OPTION = "D";
           };
+
+          inherit penguin;
 
           # 更新用（scripts/update-pdks.sh が使う）
           inherit pdks;
@@ -352,6 +387,7 @@
           pdk-gf180mcu = env.pdks.gf180mcu;
           inherit (env) ciel;
         }
+        // builtins.intersectAttrs { klayout-penguin = null; } env.penguin
       );
     };
 }

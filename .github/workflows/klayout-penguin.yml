@@ -1,0 +1,127 @@
+name: update KLayout Penguin
+
+# KLayout Penguin の新しい版をビルドし、テストが通ったら Release に上げて、それを使う PR を作る。
+# 手で起動する。ソース（PenguinEino/klayout-penguin）が公開されていないと動かない。
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: KLayout Penguin のブランチ・タグ・コミット
+        default: main
+
+permissions:
+  contents: read
+
+env:
+  NIX_EXTRA: |
+    extra-substituters = https://nix-cache.fossi-foundation.org
+    extra-trusted-public-keys = nix-cache.fossi-foundation.org:3+K59iFwXqKsL7BNu6Guy0v+uTlwsxYQxjspXzqLYQs=
+
+jobs:
+  # 後のジョブが同じコミットを使うように、先に決める
+  source:
+    runs-on: ubuntu-24.04
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }}
+    steps:
+      - id: commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref }}
+        run: echo "commit=$(gh api "repos/PenguinEino/klayout-penguin/commits/$REF" --jq .sha)" >> "$GITHUB_OUTPUT"
+
+  native:
+    needs: source
+    strategy:
+      matrix:
+        include:
+          - { runner: macos-15, system: aarch64-darwin }
+          - { runner: ubuntu-24.04, system: x86_64-linux }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: ${{ env.NIX_EXTRA }}
+      - name: Build
+        run: |
+          nix build -L "github:PenguinEino/klayout-penguin/${{ needs.source.outputs.commit }}?dir=penguin/nix#klayout-penguin.native"
+          tar chf ${{ matrix.system }}.tar -C result .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-${{ matrix.system }}
+          path: ${{ matrix.system }}.tar
+
+  archive:
+    needs: [source, native]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: PenguinEino/klayout-penguin
+          ref: ${{ needs.source.outputs.commit }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: native-*
+          merge-multiple: true
+          path: native
+      - name: Pack
+        run: |
+          for system in aarch64-darwin x86_64-linux; do
+            mkdir "native/$system"
+            tar xf "native/$system.tar" -C "native/$system"
+          done
+          penguin/nix/archive klayout-penguin.tar.xz \
+            aarch64-darwin=native/aarch64-darwin x86_64-linux=native/x86_64-linux
+      - uses: actions/upload-artifact@v7
+        with:
+          name: archive
+          path: klayout-penguin.tar.xz
+
+  test:
+    needs: archive
+    strategy:
+      matrix:
+        runner: [macos-15, ubuntu-24.04]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: ${{ env.NIX_EXTRA }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: archive
+          path: archive
+      - name: Test
+        run: |
+          new=(--no-write-lock-file --override-input klayout-penguin "file://$PWD/archive/klayout-penguin.tar.xz?dir=penguin/nix")
+          ./scripts/check-cache.sh tr1um "${new[@]}"
+          nix develop "${new[@]}" .#tr1um -c ./tests/smoke.sh
+
+  release:
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: ${{ env.NIX_EXTRA }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: archive
+          path: ${{ runner.temp }}/archive
+      - name: Release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "version=$(./scripts/release-klayout-penguin.sh "$RUNNER_TEMP/archive/klayout-penguin.tar.xz" | tail -1)" >> "$GITHUB_OUTPUT"
+      - uses: peter-evans/create-pull-request@v8
+        with:
+          branch: update-klayout-penguin
+          commit-message: "KLayout Penguin を ${{ steps.release.outputs.version }} に更新"
+          title: "KLayout Penguin を ${{ steps.release.outputs.version }} に更新"
+          body: |
+            macOS と Linux で、キャッシュの確認とスモークテスト（tr1um）は通っています。

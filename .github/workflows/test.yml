@@ -11,8 +11,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        runner: [macos-15, ubuntu-24.04]
         shell: [tr1um, sky130, gf180]
-    runs-on: macos-15
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6
       # README と同じく、普通の Nix（NixOS 公式）と FOSSi のキャッシュを使う

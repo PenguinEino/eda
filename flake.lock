@@ -16,9 +16,51 @@
         "type": "github"
       }
     },
+    "klayout-penguin": {
+      "inputs": {
+        "nix-eda": "nix-eda",
+        "nixpkgs": [
+          "klayout-penguin",
+          "nix-eda",
+          "nixpkgs"
+        ],
+        "tr1um": "tr1um"
+      },
+      "locked": {
+        "dir": "penguin/nix",
+        "lastModified": 1798221848,
+        "narHash": "sha256-V3MPfw5w9fzIr+ySFpm7xl+TdOHOb9YHl3XsuYG7sMo=",
+        "type": "tarball",
+        "url": "https://github.com/PenguinEino/eda/releases/download/klayout-penguin-20261225-de932f3/klayout-penguin.tar.xz"
+      },
+      "original": {
+        "dir": "penguin/nix",
+        "type": "tarball",
+        "url": "https://github.com/PenguinEino/eda/releases/download/klayout-penguin-20261225-de932f3/klayout-penguin.tar.xz"
+      }
+    },
     "nix-eda": {
       "inputs": {
         "nixpkgs": "nixpkgs"
+      },
+      "locked": {
+        "lastModified": 1794758471,
+        "narHash": "sha256-E+9uVDO7Fj+LNIIYVYEClT+ASNQAIq+C0+A9kYMhnIk=",
+        "owner": "fossi-foundation",
+        "repo": "nix-eda",
+        "rev": "42ace5607f0dd28fe08797a361fdab4e813d070b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "fossi-foundation",
+        "ref": "7.20.0",
+        "repo": "nix-eda",
+        "type": "github"
+      }
+    },
+    "nix-eda_2": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_2"
       },
       "locked": {
         "lastModified": 1794758471,
@@ -51,18 +93,52 @@
         "type": "github"
       }
     },
+    "nixpkgs_2": {
+      "locked": {
+        "lastModified": 1780734595,
+        "narHash": "sha256-DmTfP92QFYRLOGXlMIE54MAgxSJjDWocl3gRNOu72Os=",
+        "owner": "nixos",
+        "repo": "nixpkgs",
+        "rev": "9b696460ac78b5ccfc17c854d8c976f20456e943",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nixos",
+        "ref": "nixos-26.05",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "ishikai": "ishikai",
-        "nix-eda": "nix-eda",
+        "klayout-penguin": "klayout-penguin",
+        "nix-eda": "nix-eda_2",
         "nixpkgs": [
           "nix-eda",
           "nixpkgs"
         ],
-        "tr1um": "tr1um"
+        "tr1um": "tr1um_2"
       }
     },
     "tr1um": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797390399,
+        "narHash": "sha256-Hw6k21CqGS3IzSG68d4HhQOooQaIO2+SMfXRP82t+V0=",
+        "owner": "OpenSUSI",
+        "repo": "TR-1um",
+        "rev": "2872e411554dd9bb9f9026a57c76228ce8782b0b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "OpenSUSI",
+        "ref": "dev",
+        "repo": "TR-1um",
+        "type": "github"
+      }
+    },
+    "tr1um_2": {
       "flake": false,
       "locked": {
         "lastModified": 1797390399,

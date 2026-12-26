@@ -1,28 +1,34 @@
 name: update PDKs
 
-# 毎週、次のものを最新にして、3 つの環境のテストが通ったら PR を作る。
+# 毎週、次のものを最新にして、Linux と macOS で 3 つの環境のテストが通ったら PR を作る。
 #   - TR-1um の dev ブランチ（flake.lock）
 #   - ishi-kai のセットアップスクリプト（KLayout マクロ、flake.lock）
 #   - sky130・gf180mcu の ciel-releases の最新版（pdks.json）
+# KLayout Penguin は klayout-penguin.yml で更新する。
 on:
   schedule:
     - cron: "0 0 * * 1" # 毎週月曜 9:00 JST
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+
+env:
+  NIX_EXTRA: |
+    extra-substituters = https://nix-cache.fossi-foundation.org
+    extra-trusted-public-keys = nix-cache.fossi-foundation.org:3+K59iFwXqKsL7BNu6Guy0v+uTlwsxYQxjspXzqLYQs=
 
 jobs:
-  update:
-    runs-on: macos-15
+  linux:
+    runs-on: ubuntu-24.04
+    outputs:
+      changed: ${{ steps.update.outputs.changed }}
+      summary: ${{ steps.update.outputs.summary }}
     steps:
       - uses: actions/checkout@v6
       - uses: cachix/install-nix-action@v31
         with:
-          extra_nix_config: |
-            extra-substituters = https://nix-cache.fossi-foundation.org
-            extra-trusted-public-keys = nix-cache.fossi-foundation.org:3+K59iFwXqKsL7BNu6Guy0v+uTlwsxYQxjspXzqLYQs=
+          extra_nix_config: ${{ env.NIX_EXTRA }}
       - name: Update
         id: update
         run: |
@@ -45,13 +51,43 @@ jobs:
             ./scripts/check-cache.sh "$shell"
             nix develop ".#$shell" -c ./tests/smoke.sh
           done
-      - uses: peter-evans/create-pull-request@v8
+      - uses: actions/upload-artifact@v7
         if: steps.update.outputs.changed == 'true'
+        with:
+          name: versions
+          path: |
+            flake.lock
+            pdks.json
+
+  macos:
+    needs: linux
+    if: needs.linux.outputs.changed == 'true'
+    runs-on: macos-15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: ${{ env.NIX_EXTRA }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: versions
+      - name: Hashes for macOS
+        run: ./scripts/update-pdks.sh --fill
+      - name: Smoke test
+        run: |
+          for shell in tr1um sky130 gf180; do
+            ./scripts/check-cache.sh "$shell"
+            nix develop ".#$shell" -c ./tests/smoke.sh
+          done
+      - uses: peter-evans/create-pull-request@v8
         with:
           branch: update-pdks
           commit-message: "PDK などを最新版に更新"
           title: "PDK などを最新版に更新"
           body: |
-            ${{ steps.update.outputs.summary }}
+            ${{ needs.linux.outputs.summary }}
 
-            3 つの環境（tr1um・sky130・gf180）のキャッシュ確認とスモークテストは通っています。
+            macOS と Linux で、3 つの環境（tr1um・sky130・gf180）のキャッシュ確認とスモークテストは通っています。
