@@ -26,7 +26,7 @@
     # KLayout Penguin。ビルド済みの物が、このリポジトリの Release にある。
     # 版を変える所はここだけ（scripts/release-klayout-penguin.sh が書き換える）。
     # 中の nix-eda と TR-1um は、KLayout Penguin の試験に使った版のままにする。follows は付けない。
-    klayout-penguin.url = "https://github.com/PenguinEino/eda/releases/download/klayout-penguin-0/klayout-penguin.tar.xz?dir=penguin/nix";
+    klayout-penguin.url = "https://github.com/PenguinEino/eda/releases/download/klayout-penguin-20261225-de932f3/klayout-penguin.tar.xz?dir=penguin/nix";
   };
 
   outputs =
